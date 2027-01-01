@@ -5,7 +5,9 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY release /app
+COPY Hawaii-Website/release /app
+COPY Hawaii-Website/start.sh /app/start.sh
+COPY Hawaii-Bot /app/bot
 
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_ENVIRONMENT=Production
@@ -20,9 +22,10 @@ ENV RENDER_BROWSER=/usr/bin/chromium
 ENV PORT=10000
 
 RUN mkdir -p /app/uploads \
- && cd /app/renderer && npm install --omit=dev
+ && cd /app/renderer && npm install --omit=dev \
+ && cd /app/bot && npm install --omit=dev
 
-COPY start.sh /app/start.sh
+COPY Hawaii-Website/start.sh /app/start.sh
 RUN chmod +x /app/start.sh
 
 EXPOSE 10000
