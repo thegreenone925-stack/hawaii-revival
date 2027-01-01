@@ -166,6 +166,72 @@ public class EconomyController(AppDb db, IConfiguration cfg, Notifications.Notif
             .OrderBy(a => a.UserId).Take(500).Select(a => new { a.UserId, a.DiscordId }).ToListAsync();
     }
 
+    public record DiscordGroupImageDecision(long Id, string Decision);
+    public record DiscordUgcDecision(long Id, string Decision, string? Reason);
+
+    [HttpGet("/v1/discord/bot/pending-group-images")]
+    public async Task<object> PendingGroupImages()
+    {
+        AuthorizeBot();
+        var rows = await db.GroupImages.AsNoTracking().Where(g => g.Status == ReviewStatus.Pending).OrderBy(g => g.Id).Take(50)
+            .Join(db.Groups, i => i.GroupId, g => g.Id, (i, g) => new { i.Id, i.GroupId, GroupName = g.Name, i.Kind, i.Width, i.Height, i.FileName, i.UploadedByUserId, i.CreatedAt }).ToListAsync();
+        var uploaderIds = rows.Select(r => r.UploadedByUserId).Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(u => uploaderIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Username);
+        return rows.Select(r => new { r.Id, r.GroupId, r.GroupName, Kind = r.Kind.ToString(), r.Width, r.Height, ImageUrl = "/group-images/" + r.FileName, UploaderId = r.UploadedByUserId, Uploader = names.GetValueOrDefault(r.UploadedByUserId, ""), r.CreatedAt });
+    }
+
+    [HttpPost("/v1/discord/bot/group-image/decide")]
+    public async Task<object> DecideGroupImage(DiscordGroupImageDecision request)
+    {
+        AuthorizeBot();
+        if (request.Decision is not ("approve" or "reject")) throw ApiException.BadRequest(1, "Decision must be approve or reject.");
+        if (!await OperatorCommands.ReviewGroupImageAsync(db, request.Id, request.Decision == "approve")) throw ApiException.BadRequest(2, "This ticket was already handled.");
+        return new { ok = true, id = request.Id, decision = request.Decision };
+    }
+
+    [HttpGet("/v1/discord/bot/pending-ugc")]
+    public async Task<object> PendingUgc()
+    {
+        AuthorizeBot();
+        var rows = await db.UgcSubmissions.AsNoTracking().Where(x => x.Status == ReviewStatus.Pending).OrderBy(x => x.Id).Take(50).ToListAsync();
+        var ids = rows.Select(r => r.UserId).Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Username);
+        return rows.Select(r => new { r.Id, r.UserId, Uploader = names.GetValueOrDefault(r.UserId, ""), r.Method, r.Name, r.Description, AssetType = r.Method == "Clothing" ? "Clothing" : UgcController.TypeIds.FirstOrDefault(t => t.Value == r.AssetTypeId).Key, r.SourceAssetId, r.CreatedAt });
+    }
+
+    [HttpPost("/v1/discord/bot/ugc/decide")]
+    public async Task<object> DecideUgc(DiscordUgcDecision request)
+    {
+        AuthorizeBot();
+        if (request.Decision is not ("approve" or "reject")) throw ApiException.BadRequest(1, "Decision must be approve or reject.");
+        var sub = await db.UgcSubmissions.FirstOrDefaultAsync(x => x.Id == request.Id && x.Status == ReviewStatus.Pending);
+        if (sub is null) throw ApiException.BadRequest(2, "Submission not found or already reviewed.");
+        sub.ReviewedAt = DateTime.UtcNow;
+        if (request.Decision == "approve")
+        {
+            var item = new CatalogItem
+            {
+                AssetTypeId = sub.AssetTypeId, Name = sub.Name, Description = sub.Description, CreatorType = CreatorType.User, CreatorTargetId = sub.UserId,
+                IsForSale = false, SourceAssetId = sub.SourceAssetId, Source = RowSource.User,
+            };
+            db.CatalogItems.Add(item);
+            await db.SaveChangesAsync();
+            sub.CatalogItemId = item.Id; sub.Status = ReviewStatus.Approved;
+        }
+        else
+        {
+            sub.Status = ReviewStatus.Rejected; sub.Reason = request.Reason ?? "Rejected";
+            var owner = await db.Users.FirstOrDefaultAsync(x => x.Id == sub.UserId);
+            if (owner is not null)
+            {
+                owner.Robux += UgcController.SubmissionFee;
+                db.Transactions.Add(new Transaction { UserId = owner.Id, Kind = TransactionKind.Adjustment, Description = "UGC submission fee refunded: " + sub.Name, Amount = UgcController.SubmissionFee });
+            }
+        }
+        await db.SaveChangesAsync();
+        return new { ok = true, id = sub.Id, decision = request.Decision };
+    }
+
     public record DiscordVerification(string DiscordId, bool IsMember, bool IsBooster, DateTime ObservedAt, string? Code);
 
     [HttpPost("/v1/discord/bot/verify")]

@@ -13,4 +13,4 @@ Hawaii-Website/.dev-runtime/
 **/bin/
 **/obj/
 # temp
-*.log
+*.logHawaii-Website/release/Start-Local.ps1

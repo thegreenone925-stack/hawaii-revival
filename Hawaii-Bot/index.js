@@ -12,13 +12,16 @@ const {
   ButtonStyle,
   ModalBuilder,
   TextInputBuilder,
-  TextInputStyle
+  TextInputStyle,
+  EmbedBuilder
 } = require('discord.js');
 
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
-const WEBSITE = (process.env.WEBSITE_URL || '').replace(/\/$/, '');
+let WEBSITE = (process.env.WEBSITE_URL || '').trim().replace(/\/$/, '');
+if (WEBSITE && !/^https?:\/\//i.test(WEBSITE)) WEBSITE = 'https://' + WEBSITE;
 const SECRET = process.env.DISCORD_BOT_API_SECRET;
 const CONFIG_FILE = path.join(__dirname, 'data', 'config.json');
+const POSTED_FILE = path.join(__dirname, 'data', 'posted.json');
 
 function loadConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); } catch { return {}; }
@@ -26,6 +29,13 @@ function loadConfig() {
 function saveConfig(c) {
   fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(c, null, 2));
+}
+function loadPosted() {
+  try { return new Set(JSON.parse(fs.readFileSync(POSTED_FILE, 'utf8'))); } catch { return new Set(); }
+}
+function savePosted(set) {
+  fs.mkdirSync(path.dirname(POSTED_FILE), { recursive: true });
+  fs.writeFileSync(POSTED_FILE, JSON.stringify([...set]));
 }
 
 async function api(method, pathname, body) {
@@ -58,12 +68,57 @@ async function findAccountByDiscord(discordId) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const posted = loadPosted();
 
 const commands = [
   new SlashCommandBuilder().setName('reset-password').setDescription('Reset your website password in DMs.'),
   new SlashCommandBuilder().setName('setup').setDescription('Admin: set the channel for approval requests.')
     .addChannelOption(o => o.setName('channel').setDescription('Channel for requests').setRequired(true))
 ].map(c => c.toJSON());
+
+async function postPending() {
+  const cfg = loadConfig();
+  const channelId = cfg.requestChannelId || process.env.REQUEST_CHANNEL_ID;
+  if (!channelId) return;
+  let channel;
+  try { channel = await client.channels.fetch(channelId); } catch { return; }
+  if (!channel) return;
+
+  try {
+    const images = await api('GET', '/v1/discord/bot/pending-group-images');
+    for (const img of (images || [])) {
+      if (posted.has('gi_' + img.Id)) continue;
+      const embed = new EmbedBuilder()
+        .setTitle('Group logo request')
+        .setDescription(`Group: ${img.GroupName} (${img.GroupId})\nKind: ${img.Kind}\nSize: ${img.Width}x${img.Height}\nUploader: ${img.Uploader} (${img.UploaderId})`)
+        .setImage(WEBSITE + img.ImageUrl);
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('gi_approve_' + img.Id).setLabel('Accept').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('gi_reject_' + img.Id).setLabel('Deny').setStyle(ButtonStyle.Danger)
+      );
+      await channel.send({ embeds: [embed], components: [row] });
+      posted.add('gi_' + img.Id);
+    }
+  } catch (e) { console.error('pending group images failed:', e.message); }
+
+  try {
+    const items = await api('GET', '/v1/discord/bot/pending-ugc');
+    for (const u of (items || [])) {
+      if (posted.has('ugc_' + u.Id)) continue;
+      const embed = new EmbedBuilder()
+        .setTitle('UGC publish request')
+        .setDescription(`Name: ${u.Name}\nType: ${u.AssetType}\nMethod: ${u.Method}\nUploader: ${u.Uploader} (${u.UserId})\nFee: 250 Robux (refunded if denied)`);
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('ugc_approve_' + u.Id).setLabel('Accept').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('ugc_reject_' + u.Id).setLabel('Deny').setStyle(ButtonStyle.Danger)
+      );
+      await channel.send({ embeds: [embed], components: [row] });
+      posted.add('ugc_' + u.Id);
+    }
+  } catch (e) { console.error('pending ugc failed:', e.message); }
+
+  savePosted(posted);
+}
 
 client.once('ready', async () => {
   console.log('Bot ready as', client.user.tag);
@@ -72,6 +127,8 @@ client.once('ready', async () => {
     await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
     console.log('Slash commands registered.');
   } catch (e) { console.error('Command registration failed:', e); }
+  postPending();
+  setInterval(postPending, 30000);
 });
 
 client.on('interactionCreate', async (interaction) => {
@@ -139,6 +196,41 @@ client.on('interactionCreate', async (interaction) => {
       }
       if (interaction.customId.startsWith('rp_no_')) {
         await interaction.update({ content: 'Please link the correct account on the website, then try again.', components: [] });
+        return;
+      }
+
+      const isAdmin = interaction.memberPermissions && interaction.memberPermissions.has('Administrator');
+      if (!isAdmin) {
+        await interaction.reply({ content: 'Only admins can decide requests.', ephemeral: true });
+        return;
+      }
+
+      if (interaction.customId.startsWith('gi_approve_') || interaction.customId.startsWith('gi_reject_')) {
+        const id = interaction.customId.split('_').pop();
+        const decision = interaction.customId.startsWith('gi_approve_') ? 'approve' : 'reject';
+        await interaction.deferUpdate();
+        try {
+          await api('POST', '/v1/discord/bot/group-image/decide', { Id: Number(id), Decision: decision });
+          await interaction.editReply({ content: `Group logo request ${id}: ${decision}d.`, components: [] });
+        } catch (e) {
+          await interaction.followUp({ content: 'Failed: ' + e.message, ephemeral: true });
+        }
+        return;
+      }
+
+      if (interaction.customId.startsWith('ugc_approve_') || interaction.customId.startsWith('ugc_reject_')) {
+        const id = interaction.customId.split('_').pop();
+        const decision = interaction.customId.startsWith('ugc_approve_') ? 'approve' : 'reject';
+        await interaction.deferUpdate();
+        try {
+          await api('POST', '/v1/discord/bot/ugc/decide', { Id: Number(id), Decision: decision, Reason: decision === 'reject' ? 'Rejected via Discord' : null });
+          const msg = decision === 'reject'
+            ? `UGC request ${id}: rejected. Submission fee refunded.`
+            : `UGC request ${id}: approved.`;
+          await interaction.editReply({ content: msg, components: [] });
+        } catch (e) {
+          await interaction.followUp({ content: 'Failed: ' + e.message, ephemeral: true });
+        }
         return;
       }
     }
