@@ -101,36 +101,60 @@ async function proxyRequest(req, res, target) {
 
 let browser = null;
 let page = null;
+let starting = null;
 let queue = Promise.resolve();
+const RENDER_TIMEOUT_MS = Number(process.env.RENDER_TIMEOUT_MS || 45000);
+
+async function resetBrowser() {
+  const b = browser;
+  browser = null;
+  page = null;
+  starting = null;
+  try { await Promise.race([b?.close(), new Promise((r) => setTimeout(r, 5000))]); } catch {}
+  try { b?.process()?.kill?.('SIGKILL'); } catch {}
+}
 
 async function startBrowser() {
   if (page) return page;
-  const edge = findEdge();
-  if (!edge) throw new Error('No Edge/Chrome browser found for avatar rendering');
-  browser = await chromium.launch({
-    executablePath: edge,
-    headless: true,
-    args: [
-      '--enable-gpu', '--ignore-gpu-blocklist',
-      '--enable-webgl', '--disable-gpu-sandbox', '--no-sandbox', '--disable-dev-shm-usage',
-      '--autoplay-policy=no-user-gesture-required',
-    ],
+  if (starting) return starting;
+  starting = (async () => {
+    const edge = findEdge();
+    if (!edge) throw new Error('No Edge/Chrome browser found for avatar rendering');
+    const b = await chromium.launch({
+      executablePath: edge,
+      headless: true,
+      args: [
+        '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox',
+        '--no-sandbox', '--disable-dev-shm-usage',
+        '--autoplay-policy=no-user-gesture-required',
+      ],
+    });
+    browser = b;
+    const context = await b.newContext({ deviceScaleFactor: 1 });
+    const p = await context.newPage();
+    p.on('console', (m) => { if (m.type() === 'error') console.error('[browser]', m.text()); });
+    p.on('pageerror', (e) => console.error('[browser-pageerror]', e.message));
+    await p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
+    await p.waitForFunction(() => window.__renderReady === true || window.__renderError, null, { timeout: 60000 });
+    const err = await p.evaluate(() => window.__renderError || null);
+    if (err) throw new Error('Renderer init failed: ' + err);
+    page = p;
+    starting = null;
+    console.log('[render] browser ready');
+    return p;
+  })().catch(async (e) => {
+    await resetBrowser();
+    throw e;
   });
-  const context = await browser.newContext({ deviceScaleFactor: 1 });
-  page = await context.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') console.error('[browser]', m.text()); });
-  page.on('pageerror', (e) => console.error('[browser-pageerror]', e.message));
-  await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__renderReady === true || window.__renderError, null, { timeout: 60000 });
-  const err = await page.evaluate(() => window.__renderError || null);
-  if (err) throw new Error('Renderer init failed: ' + err);
-  console.log('[render] browser ready');
-  return page;
+  return starting;
 }
 
 const previewHints = new Map();
 async function renderAvatar(payload) {
   const task = queue.then(async () => {
+    let timer;
+    const work = (async () => {
     const p = await startBrowser();
     const assets = payload.description.assets || [];
     const signature = JSON.stringify([payload.description.playerAvatarType,assets.map(a=>[a.id,a.assetType?.id])]);
@@ -178,6 +202,23 @@ async function renderAvatar(payload) {
     const type = meta.split(';')[0] || 'image/png';
     const bytes = Buffer.from(dataUrl.slice(comma + 1), 'base64');
     return storeBytes(bytes, type);
+    })();
+    try {
+      return await Promise.race([
+        work,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Object.assign(new Error('render timed out'), { code: 'RENDER_TIMEOUT' })), RENDER_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (e) {
+      if (e && e.code === 'RENDER_TIMEOUT') {
+        console.error('[render] timeout - restarting browser');
+        await resetBrowser();
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
   });
   queue = task.catch(() => {});
   return task;

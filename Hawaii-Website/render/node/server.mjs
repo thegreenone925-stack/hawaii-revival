@@ -103,7 +103,7 @@ let browser = null;
 let page = null;
 let starting = null;
 let queue = Promise.resolve();
-const RENDER_TIMEOUT_MS = Number(process.env.RENDER_TIMEOUT_MS || 25000);
+const RENDER_TIMEOUT_MS = Number(process.env.RENDER_TIMEOUT_MS || 45000);
 
 async function resetBrowser() {
   const b = browser;
@@ -124,8 +124,9 @@ async function startBrowser() {
       executablePath: edge,
       headless: true,
       args: [
-        '--enable-gpu', '--ignore-gpu-blocklist',
-        '--enable-webgl', '--disable-gpu-sandbox', '--no-sandbox', '--disable-dev-shm-usage',
+        '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-sandbox',
+        '--no-sandbox', '--disable-dev-shm-usage',
         '--autoplay-policy=no-user-gesture-required',
       ],
     });

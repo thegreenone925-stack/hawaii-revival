@@ -19,6 +19,7 @@ ENV Captures2026__Root=/app/captures
 ENV Uploads__Dir=/app/uploads
 ENV Render__Url=http://127.0.0.1:5098
 ENV RENDER_BROWSER=/usr/bin/chromium
+ENV LIBGL_ALWAYS_SOFTWARE=1
 ENV PORT=10000
 
 RUN mkdir -p /app/uploads \
