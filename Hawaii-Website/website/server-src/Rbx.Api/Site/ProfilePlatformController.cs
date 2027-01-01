@@ -1,0 +1,125 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Rbx.Api.Data;
+using Rbx.Api.Infrastructure;
+
+namespace Rbx.Api.Site;
+
+
+
+
+
+
+[ApiController]
+public class ProfilePlatformController(AppDb db) : ControllerBase
+{
+    [HttpPost("/_h/apis/profile-platform-api/v1/profiles/get")]
+    public async Task<IActionResult> Get([FromBody] JsonElement body)
+    {
+        var viewer = HttpContext.CurrentUserOrNull();
+        var type = body.TryGetProperty("profileType", out var t) ? t.GetString() : "User";
+        
+        long id = 0;
+        var okId = body.TryGetProperty("profileId", out var p) && (p.ValueKind == JsonValueKind.Number ? p.TryGetInt64(out id) : long.TryParse(p.GetString(), out id));
+        if (!okId || type is not ("User" or "Community")) return BadRequest(new { errors = new[] { new { code = 1, message = "Invalid profile." } } });
+        if (type == "Community") return await Community(id, viewer);
+        var u = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (u is null) return NotFound(new { errors = new[] { new { code = 2, message = "Profile not found." } } });
+        var wanted = body.TryGetProperty("components", out var cs) && cs.ValueKind == JsonValueKind.Array
+            ? cs.EnumerateArray().Select(c => c.GetProperty("component").GetString()!).ToHashSet() : [];
+
+        var self = viewer?.Id == id;
+        var friends = await db.Friendships.CountAsync(f => f.UserA == id || f.UserB == id);
+        var followers = await db.Follows.CountAsync(f => f.FolloweeId == id);
+        var followings = await db.Follows.CountAsync(f => f.FollowerId == id);
+        var premium = await db.PremiumMemberships.AnyAsync(m => m.UserId == id && m.ExpiresAt > DateTime.UtcNow);
+        string status = "None";
+        if (viewer is not null && !self)
+        {
+            var v = viewer.Id;
+            if (await db.Friendships.AnyAsync(f => (f.UserA == v && f.UserB == id) || (f.UserA == id && f.UserB == v))) status = "Friends";
+            else if (await db.FriendRequests.AnyAsync(r => r.FromUserId == v && r.ToUserId == id)) status = "RequestSent";
+            else if (await db.FriendRequests.AnyAsync(r => r.FromUserId == id && r.ToUserId == v)) status = "RequestReceived";
+        }
+        var following = viewer is not null && !self && await db.Follows.AnyAsync(f => f.FollowerId == viewer.Id && f.FolloweeId == id);
+        var mutual = 0;
+        if (viewer is not null && !self)
+        {
+            var mine = await FriendIds(viewer.Id); var theirs = await FriendIds(id);
+            mutual = mine.Intersect(theirs).Count();
+        }
+
+        var components = new Dictionary<string, object?>();
+        var order = new List<string>();
+        void Add(string name, object value) { if (wanted.Count == 0 || wanted.Contains(name)) { components[name] = value; order.Add(name); } }
+
+        var background = await db.UserWornItems.Where(w => w.UserId == id && db.CatalogItems.Any(i => i.Id == w.CatalogItemId && i.AssetTypeId == ProfileBackgrounds.AssetType))
+            .Select(w => (long?)w.CatalogItemId).FirstOrDefaultAsync();
+        Add("ProfileBackground", new { assetId = background });
+        Add("UserProfileHeader", new
+        {
+            userId = u.Id, isPremium = premium, isVerified = u.HasVerifiedBadge, isRobloxPlus = premium, isRobloxAdmin = u.IsAdmin,
+            counts = new
+            {
+                friendsCount = friends, followersCount = followers, followingsCount = followings, mutualFriendsCount = mutual,
+                isFriendsCountEnabled = true, isFollowersCountEnabled = true, isFollowingsCountEnabled = true, isMutualFriendsCountEnabled = mutual > 0,
+            },
+            names = new { primaryName = u.DisplayName, username = u.Username, displayName = u.DisplayName },
+            school = (object?)null, contextualInformation = new { context = "None" },
+            editName = self ? new { field = "DisplayName", value = u.DisplayName, isEdited = false } : null,
+            viewerRelationship = new { friendshipStatus = status, trustedFriendStatus = "NotEligible" },
+        });
+        Add("About", new { name = u.DisplayName, description = u.About, socialLinks = (object?)null, nameHistory = Array.Empty<string>(), joinDateTime = u.CreatedAt });
+        Add("CurrentlyPlaying", new { isInExperience = false, universeId = (long?)null, ageRecommendation = (object?)null });
+        
+        var contextual = self ? new List<string> { "ViewInventory", "ViewFavorites" }
+            : new List<string> { following ? "Unfollow" : "Follow", "ViewInventory", "ViewFavorites", "TradeItems", "Block", "Report" };
+        var buttons = self ? new[] { "EditProfile", "EditAvatar", "QrCode" }
+            : status switch { "Friends" => new[] { "Chat", "Unfriend" }, "RequestSent" => new[] { "PendingFriendRequest" }, "RequestReceived" => new[] { "AcceptFriendRequest", "IgnoreFriendRequest" }, _ => new[] { "AddFriend" } };
+        Add("Actions", new { buttons = buttons.Select(b => new { type = b }), contextual = new[] { contextual } });
+        var worn = await db.UserWornItems.AsNoTracking().Where(w => w.UserId == id).Select(w => w.CatalogItemId).ToListAsync();
+        Add("CurrentlyWearing", new { assets = worn.Select(a => new { assetId = a, itemType = "Asset" }) });
+        var favorites = await db.ExperienceFavorites.AsNoTracking().Where(f => f.UserId == id).OrderByDescending(f => f.CreatedAt).Take(6).Select(f => f.ExperienceId).ToListAsync();
+        if (favorites.Count > 0) Add("FavoriteExperiences", new { experiences = favorites.Select(x => new { universeId = x }) });
+        Add("Friends", new { friends = Array.Empty<object>() }); 
+        var groups = await db.GroupMembers.AsNoTracking().Where(m => m.UserId == id).OrderBy(m => m.JoinedAt).Select(m => m.GroupId).ToListAsync();
+        if (groups.Count > 0) Add("Communities", new { communityIds = groups });
+        var games = await db.Experiences.AsNoTracking().Where(e => e.CreatorType == CreatorType.User && e.CreatorTargetId == id).Select(e => e.Id).ToListAsync();
+        if (games.Count > 0) Add("Experiences", new { experiences = games.Select(x => new { universeId = x }), previousCursor = (string?)null, nextCursor = (string?)null });
+        var store = await db.CatalogItems.AsNoTracking().Where(i => i.CreatorType == CreatorType.User && i.CreatorTargetId == id && i.IsForSale).OrderByDescending(i => i.Id).Take(6).Select(i => i.Id).ToListAsync();
+        if (store.Count > 0) Add("Store", new { name = u.DisplayName, assets = store.Select(a => new { assetId = a, itemType = "Asset" }) });
+
+        var ordering = new[] { "ProfileBackground", "UserProfileHeader", "About", "CurrentlyPlaying", "Actions", "CurrentlyWearing", "Store", "FavoriteExperiences", "Experiences", "Friends", "Communities", "PlayerBadges" };
+        return Ok(new { profileType = "User", profileId = id.ToString(), componentOrdering = ordering.Where(order.Contains), components });
+    }
+
+    
+    async Task<IActionResult> Community(long id, CurrentUser? viewer)
+    {
+        var g = await db.Groups.AsNoTracking().Include(x => x.Owner).FirstOrDefaultAsync(x => x.Id == id);
+        if (g is null) return NotFound(new { errors = new[] { new { code = 2, message = "Profile not found." } } });
+        var members = await db.GroupMembers.CountAsync(m => m.GroupId == id);
+        var member = viewer is null ? null : await db.GroupMembers.AsNoTracking().Include(m => m.Role).FirstOrDefaultAsync(m => m.GroupId == id && m.UserId == viewer.Id);
+        var owner = viewer?.Id == g.OwnerId;
+        var buttons = member is null ? new[] { "JoinCommunity" } : owner ? new[] { "ConfigureCommunity" } : new[] { "ViewCommunity" };
+        var contextual = new List<string> { "CopyLink" };
+        if (member is not null && !owner) contextual.Add("LeaveCommunity");
+        if (!owner) contextual.Add("Report");
+        var components = new Dictionary<string, object>
+        {
+            ["About"] = new { name = g.Name, description = g.Description, socialLinks = (object?)null, nameHistory = Array.Empty<string>() },
+            ["Actions"] = new { buttons = buttons.Select(b => new { type = b }), contextual },
+            ["CommunityProfileHeader"] = new { name = g.Name, isVerified = g.HasVerifiedBadge, ownerUserId = g.OwnerId, ownerName = g.Owner.Username, ownerIsVerified = g.Owner.HasVerifiedBadge,
+                counts = new { membersCount = members }, hasSocialModules = true },
+            ["CommunityTabs"] = new { tabs = new[] { "About", "Store", "Affiliates" } },
+            ["ExperienceServers"] = new { }, ["Announcements"] = new { id = (string?)null }, ["Members"] = new { }, ["CoverPhoto"] = new { coverPhotoId = (long?)null },
+        };
+        return Ok(new { profileType = "Community", profileId = id.ToString(),
+            componentOrdering = new[] { "CoverPhoto", "CommunityProfileHeader", "CommunityTabs", "About", "Actions", "Announcements", "ExperienceServers", "Members" },
+            components, onlyEssentialComponents = (object?)null, gracefulDegradationEnabled = false });
+    }
+
+    async Task<List<long>> FriendIds(long id) =>
+        await db.Friendships.Where(f => f.UserA == id).Select(f => f.UserB).Union(db.Friendships.Where(f => f.UserB == id).Select(f => f.UserA)).ToListAsync();
+}

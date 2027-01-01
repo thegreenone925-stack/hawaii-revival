@@ -1,0 +1,16 @@
+# secrets
+**/.env
+# client (too large / local only)
+Hawaii-Client/
+# large generated cache
+Hawaii-Website/release/pages/cache/
+Hawaii-Website/release/captures/
+# deps
+**/node_modules/
+# local dev
+Hawaii-Website/.dev-runtime/
+# build outputs
+**/bin/
+**/obj/
+# temp
+*.log

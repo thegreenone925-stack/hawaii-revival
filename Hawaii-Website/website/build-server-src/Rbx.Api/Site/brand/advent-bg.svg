@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b0f08"/>
+      <stop offset=".45" stop-color="#2c190d"/>
+      <stop offset="1" stop-color="#1a0d06"/>
+    </linearGradient>
+    <radialGradient id="warm" cx=".76" cy=".42" r=".5">
+      <stop offset="0" stop-color="#ffb347" stop-opacity=".9"/>
+      <stop offset=".45" stop-color="#e8752a" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#5a2a10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="green" cx=".18" cy=".3" r=".55">
+      <stop offset="0" stop-color="#39552a" stop-opacity=".85"/>
+      <stop offset=".55" stop-color="#1d3017" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#0e170c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff8dc"/>
+      <stop offset=".35" stop-color="#ffd67a"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".4" stop-color="#ffe7a8"/>
+      <stop offset="1" stop-color="#ffc266" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="r" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ff9a7a"/>
+      <stop offset=".5" stop-color="#e0432f" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#e0432f" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="b40" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="42"/></filter>
+    <filter id="b18" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="b8" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#base)"/>
+  <rect width="1600" height="1000" fill="url(#warm)"/>
+  <rect width="1600" height="1000" fill="url(#green)"/>
+  <g filter="url(#b40)">
+    <ellipse cx="1210" cy="430" rx="260" ry="230" fill="#ff9d2e" opacity=".7"/>
+    <ellipse cx="1330" cy="520" rx="180" ry="150" fill="#ffd27a" opacity=".55"/>
+    <ellipse cx="120" cy="540" rx="260" ry="330" fill="#233b1f" opacity=".8"/>
+    <ellipse cx="300" cy="700" rx="340" ry="220" fill="#1c140d" opacity=".85"/>
+    <ellipse cx="820" cy="920" rx="700" ry="180" fill="#120a06" opacity=".8"/>
+    <rect x="960" y="150" width="440" height="40" rx="20" fill="#0f0805" opacity=".7"/>
+  </g>
+  <g filter="url(#b18)">
+    <path d="M70 820 C120 520 170 420 250 360 C300 520 360 660 420 820 Z" fill="#2f4a27" opacity=".75"/>
+    <path d="M40 790 C100 600 160 520 220 470 C280 610 320 700 360 820 Z" fill="#3e6031" opacity=".6"/>
+    <ellipse cx="250" cy="860" rx="260" ry="90" fill="#4a2c17" opacity=".9"/>
+    <rect x="1230" y="760" width="150" height="130" rx="22" fill="#d7c3a4" opacity=".28"/>
+    <rect x="1320" y="740" width="180" height="160" rx="20" fill="#b8956a" opacity=".25"/>
+    <path d="M1120 120 L1300 90 L1320 420 L1130 440 Z" fill="#3b2313" opacity=".55"/>
+  </g>
+  <g filter="url(#b8)">
+    <ellipse cx="210" cy="270" rx="50" ry="34" fill="url(#g)" opacity=".75"/>
+    <ellipse cx="170" cy="420" rx="36" ry="26" fill="url(#g2)" opacity=".7"/>
+    <ellipse cx="330" cy="330" rx="42" ry="30" fill="url(#g)" opacity=".65"/>
+    <ellipse cx="290" cy="520" rx="32" ry="24" fill="url(#g2)" opacity=".6"/>
+    <ellipse cx="130" cy="610" rx="30" ry="22" fill="url(#g)" opacity=".55"/>
+    <ellipse cx="400" cy="470" rx="26" ry="20" fill="url(#g2)" opacity=".45"/>
+    <ellipse cx="1140" cy="300" rx="42" ry="32" fill="url(#g2)" opacity=".6"/>
+    <ellipse cx="1250" cy="210" rx="30" ry="24" fill="url(#g)" opacity=".55"/>
+    <ellipse cx="1370" cy="340" rx="36" ry="28" fill="url(#g2)" opacity=".5"/>
+    <ellipse cx="1300" cy="470" rx="48" ry="36" fill="url(#g)" opacity=".6"/>
+    <ellipse cx="1190" cy="560" rx="28" ry="22" fill="url(#g2)" opacity=".5"/>
+    <ellipse cx="1440" cy="250" rx="26" ry="20" fill="url(#g)" opacity=".5"/>
+    <ellipse cx="760" cy="250" rx="22" ry="18" fill="url(#g)" opacity=".3"/>
+    <ellipse cx="900" cy="420" rx="24" ry="18" fill="url(#g2)" opacity=".3"/>
+    <ellipse cx="640" cy="600" rx="20" ry="16" fill="url(#g)" opacity=".25"/>
+  </g>
+  <g filter="url(#b18)">
+    <ellipse cx="1380" cy="880" rx="150" ry="90" fill="#2a160b" opacity=".85"/>
+    <ellipse cx="1470" cy="760" rx="70" ry="90" fill="#d9c7ab" opacity=".2"/>
+  </g>
+  <radialGradient id="vig" cx=".5" cy=".48" r=".75">
+    <stop offset=".55" stop-color="#000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000" stop-opacity=".72"/>
+  </radialGradient>
+  <rect width="1600" height="1000" fill="url(#vig)"/>
+</svg>

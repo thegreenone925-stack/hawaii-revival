@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Playing · Rikorl</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="preload" href="/brand/fonts/BuilderSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/BuilderSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-ExtraBold.woff2) format("woff2");font-weight:800;font-style:normal;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Builder Sans",Arial,sans-serif;color:#fff;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+#game.dragging{cursor:grabbing}
+.hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+
+/* ---- Roblox-style top bar ---- */
+.rbx-topbar{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
+.rbx-icon{width:44px;height:44px;border-radius:50%;border:0;background:rgba(22,24,29,.78);display:grid;place-items:center;cursor:pointer;padding:0;transition:background .12s,transform .08s;backdrop-filter:blur(6px);position:relative}
+.rbx-icon:hover{background:rgba(40,43,50,.92)}
+.rbx-icon:active{transform:scale(.94)}
+.rbx-icon svg{width:24px;height:24px;display:block}
+.rbx-icon.logo{background:#fff}
+.rbx-icon.logo:hover{background:#e9e9e9}
+.rbx-unread{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#e2231a;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px;border:2px solid #16181d}
+.rbx-topright{position:absolute;right:10px;top:10px;display:flex;gap:8px;align-items:center;pointer-events:auto}
+.rbx-pill{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 13px;border-radius:10px;background:rgba(22,24,29,.72);border:0;color:#fff;font:inherit;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;text-decoration:none;backdrop-filter:blur(6px);cursor:default}
+a.rbx-pill{cursor:pointer;transition:background .12s}
+a.rbx-pill:hover{background:rgba(50,54,62,.9)}
+.rbx-pill .dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84;display:block}
+.rbx-pill.offline .dot{background:#ff7a7a;box-shadow:0 0 8px #ff7a7a}
+.rbx-pill b{font-weight:800}
+.coin-dot{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#ffc940 55%,#d68d08);border:1px solid #ffe9a6;display:block;box-shadow:0 0 8px rgba(255,201,64,.5)}
+
+/* ---- Leaderboard / people panel (top right like Roblox's player list) ---- */
+.rbx-board{position:absolute;right:10px;top:56px;width:236px;border-radius:8px;overflow:hidden;background:rgba(18,20,25,.42);backdrop-filter:blur(4px);pointer-events:auto;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.rbx-board-head{display:grid;grid-template-columns:1fr 62px 30px;gap:4px;padding:6px 10px;font-size:11px;font-weight:700;color:#c7ccd4;letter-spacing:.02em}
+.rbx-board-head button{background:none;border:0;color:#c7ccd4;font:inherit;font-size:14px;cursor:pointer;padding:0;line-height:1}
+.rbx-board-row{display:grid;grid-template-columns:1fr 62px;gap:4px;padding:5px 10px;font-weight:600;color:#fff;border-top:1px solid rgba(255,255,255,.06)}
+.rbx-board-row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.rbx-board-row.me{color:#ffe29a}
+.rbx-board-row .sub{font-weight:500;color:#a9b3c2;font-size:11px;margin-left:4px}
+
+/* ---- Roblox-style chat window ---- */
+.chat{position:fixed;left:10px;bottom:12px;z-index:6;width:min(330px,40vw);display:flex;flex-direction:column;border-radius:8px;overflow:hidden;pointer-events:auto;background:rgba(18,20,25,.42);backdrop-filter:blur(4px);transition:opacity .15s}
+.chat.collapsed{background:transparent;backdrop-filter:none;width:auto}
+.chat.collapsed .chat-log,.chat.collapsed .chat-form{display:none}
+.chat-head{padding:6px 10px;font-size:12px;font-weight:700;color:#fff;background:rgba(18,20,25,.5);display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.chat.collapsed .chat-head{display:none}
+.chat-log{display:flex;flex-direction:column;gap:2px;padding:6px 10px;max-height:170px;overflow-y:auto;overflow-x:hidden;flex:0 0 auto;justify-content:flex-end}
+.chat-line{flex:0 0 auto;width:100%;font-size:14px;line-height:1.45;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.65);word-break:break-word;transition:opacity .8s ease}
+.chat-line b{display:inline;color:#9fd8ff;font-weight:700}
+.chat-line.system{color:#ffe29a;font-style:italic}
+.chat-line.fade{opacity:0}
+.chat-form{position:relative;z-index:2;display:flex;padding:6px 8px 8px;background:rgba(18,20,25,.2)}
+.chat-form input{width:100%;padding:7px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:rgba(10,12,16,.72);color:#fff;font:inherit;font-size:13px;outline:none}
+.chat-form input:focus{border-color:#8fdcff}
+.chat-form input::placeholder{color:#b8c0cc}
+
+/* ---- Roblox in-experience menu ---- */
+.rbx-menu{position:fixed;inset:0;z-index:18;display:grid;place-items:center;background:rgba(0,0,0,.45);pointer-events:auto}
+.rbx-menu-card{width:min(860px,94vw);border-radius:12px;background:#1b1d22;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.rbx-menu-tabs{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid rgba(255,255,255,.09);align-items:flex-end}
+.rbx-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px;background:none;border:0;border-bottom:3px solid transparent;color:#9aa3ad;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.rbx-tab:hover{color:#fff}
+.rbx-tab.active{color:#fff;border-bottom-color:#fff}
+.rbx-tab svg{width:20px;height:20px}
+.rbx-menu-body{padding:18px 22px 6px;min-height:270px;max-height:52vh;overflow:auto}
+.rbx-menu-game{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.rbx-menu-game b{font-size:20px;font-weight:800}
+.rbx-menu-game span{font-size:13px;color:#a9b3c2}
+.rbx-menu-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:rgba(255,255,255,.07);margin-bottom:8px;font-size:15px;font-weight:600}
+.rbx-menu-row .avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f5cd30,#2f6bff 55%,#9ac34a);flex:none}
+.rbx-menu-row .grow{flex:1}
+.rbx-menu-row .muted{color:#a9b3c2;font-weight:500;font-size:13px}
+.rbx-menu-row kbd{display:inline-block;min-width:26px;text-align:center;padding:3px 7px;border-radius:6px;background:#2b2f37;border:1px solid rgba(255,255,255,.14);font:inherit;font-size:12px;font-weight:700}
+.rbx-menu-note{color:#c7ccd4;font-size:14px;line-height:1.55}
+.rbx-menu-foot{display:flex;gap:10px;padding:14px 22px 20px}
+.rbx-mbtn{flex:1;height:48px;border-radius:8px;border:0;background:#2b2f37;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;transition:background .12s}
+.rbx-mbtn:hover{background:#3a3f4a}
+.rbx-mbtn.primary{background:#335fff}
+.rbx-mbtn.primary:hover{background:#4a72ff}
+
+#toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-8px);z-index:8;padding:9px 16px;border-radius:999px;background:rgba(9,14,26,.88);border:1px solid rgba(143,220,255,.3);color:#eaf4ff;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s ease,transform .2s ease;pointer-events:none;text-align:center;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---- loading / win / error overlays ---- */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:rgba(6,10,20,.62);backdrop-filter:blur(5px)}
+#loading{z-index:30;background:radial-gradient(90% 80% at 50% 40%,#1a1e26 0%,#0a0b0d 75%)}
+#loading .card{background:none;border:0;box-shadow:none;padding:0}
+#loading .spinner{width:46px;height:46px;border-width:4px;border-color:rgba(255,255,255,.16);border-top-color:#fff}
+#loading h2{font-size:26px;font-weight:800}
+#loading p{color:#a9b3c2}
+.card{width:min(430px,100%);padding:30px 28px 26px;border-radius:22px;text-align:center;background:radial-gradient(120% 100% at 50% 0%,rgba(74,138,255,.35),transparent 60%),linear-gradient(170deg,#1b2a4b,#0d162c);border:1px solid rgba(143,200,255,.28);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+.card .kicker{display:inline-block;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ffe29a;background:rgba(255,209,102,.14);border:1px solid rgba(255,209,102,.3);margin-bottom:12px}
+.card h2{margin:0 0 6px;font-size:28px;font-weight:800;letter-spacing:-.01em}
+.card p{margin:0;color:#c5d4ee;font-size:14px;line-height:1.5}
+.card .stats{display:flex;justify-content:center;gap:12px;margin:18px 0 4px;flex-wrap:wrap}
+.card .stat-box{min-width:108px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.card .stat-box b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.card .stat-box span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#a9bad8}
+.card .actions{display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:linear-gradient(135deg,#a9e6ff,#4aa8ff);color:#041426;box-shadow:0 8px 22px rgba(74,168,255,.35)}
+.btn-ghost{background:rgba(255,255,255,.08);color:#eef5ff;border:1px solid rgba(255,255,255,.16)}
+.spinner{width:42px;height:42px;margin:0 auto 16px;border-radius:50%;border:4px solid rgba(255,255,255,.14);border-top-color:#8fdcff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- touch controls (Roblox mobile-style thumbstick + jump) ---- */
+#touch{position:fixed;inset:0;z-index:7;pointer-events:none;display:none}
+#touch .stick{position:absolute;left:22px;bottom:26px;width:124px;height:124px;border-radius:50%;background:rgba(9,14,26,.42);border:2px solid rgba(255,255,255,.22);pointer-events:auto;touch-action:none;backdrop-filter:blur(6px);display:grid;place-items:center}
+#touch .knob{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.42);border:2px solid rgba(255,255,255,.6);box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;will-change:transform}
+#touch .jump{position:absolute;right:24px;bottom:34px;width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(9,14,26,.55);color:#fff;font-size:15px;font-weight:800;letter-spacing:.02em;touch-action:none;backdrop-filter:blur(6px);pointer-events:auto;text-transform:uppercase}
+#touch .jump:active{background:rgba(74,168,255,.5)}
+@media (max-width:700px){.chat{display:none}.rbx-board{width:200px}}
+@media (hover:none) and (pointer:coarse){#touch{display:block}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Playable game canvas"></canvas>
+
+<div class="hud">
+  <div class="rbx-topbar">
+    <button class="rbx-icon logo" id="rbxLogo" type="button" title="Menu" aria-label="Open Roblox menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 1.6 22.3 6.1c.5.1.8.6.7 1.1L17.6 22.3c-.1.5-.6.8-1.1.7L1.7 18.5c-.5-.1-.8-.6-.7-1.1L4.7 2.3c.1-.5.6-.8.7-.7Z" fill="#111"/><path d="m9.3 7.9 6.8 1.8-1.7 6.4-6.8-1.8 1.7-6.4Z" fill="#fff"/></svg>
+    </button>
+    <button class="rbx-icon" id="rbxMenuBtn" type="button" title="Menu" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <button class="rbx-icon" id="rbxChatBtn" type="button" title="Chat" aria-label="Toggle chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 17h-8l-4.6 3.4c-.6.4-1.4 0-1.4-.8V17H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z" fill="#fff"/></svg>
+      <span class="rbx-unread" id="chatUnread" hidden>1</span>
+    </button>
+    <button class="rbx-icon" id="rbxPeopleBtn" type="button" title="Players" aria-label="Toggle player list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="#fff"/><path d="M2.6 19c.4-3.4 3-5.4 6.4-5.4s6 2 6.4 5.4H2.6Z" fill="#fff"/><circle cx="17" cy="9" r="2.6" fill="#fff" opacity=".85"/><path d="M15.4 13.4c3 .1 5.3 1.8 5.9 5.6h-4.6c-.2-2.2-1-4-2.6-5.1.4-.3.8-.5 1.3-.5Z" fill="#fff" opacity=".85"/></svg>
+    </button>
+  </div>
+
+  <div class="rbx-topright">
+    <span class="rbx-pill offline" id="serverChip" title="Rikorl game server"><i class="dot"></i>Rikorl · <b id="peopleCount">1</b> online</span>
+    <span class="rbx-pill" title="Coins"><span class="coin-dot"></span><span id="hudCoins">0/0</span></span>
+    <span class="rbx-pill" title="Time"><span id="hudTime">0:00.0</span></span>
+    <a class="rbx-pill" id="leaveLink" href="/home">Leave</a>
+  </div>
+
+  <div class="rbx-board" id="peoplePanel">
+    <div class="rbx-board-head"><span>People</span><span style="text-align:right">Coins</span><button id="rbxPeopleClose" type="button" aria-label="Hide player list">×</button></div>
+    <div id="peopleList"></div>
+  </div>
+
+  <div class="chat" id="chat">
+    <div class="chat-head" id="chatHead"><span>Chat</span><span style="font-weight:500;color:#a9b3c2;font-size:11px">Enter to chat</span></div>
+    <div class="chat-log" id="chatLog" aria-live="polite"></div>
+    <form class="chat-form" id="chatForm">
+      <input id="chatInput" type="text" maxlength="140" placeholder="To chat click here or press / key" autocomplete="off" aria-label="Chat message">
+    </form>
+  </div>
+
+  <div class="rbx-menu" id="rbxMenu" hidden>
+    <div class="rbx-menu-card" role="dialog" aria-modal="true" aria-label="Roblox menu">
+      <div class="rbx-menu-tabs">
+        <button class="rbx-tab active" data-tab="people" type="button"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4" fill="currentColor"/><path d="M2.6 19c.4-3.4 3-5.4 6.4-5.4s6 2 6.4 5.4H2.6Z" fill="currentColor"/><circle cx="17" cy="9" r="2.6" fill="currentColor" opacity=".8"/></svg>People</button>
+        <button class="rbx-tab" data-tab="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>Settings</button>
+        <button class="rbx-tab" data-tab="report" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 21V4M6 5h11l-2.4 4L17 13H6"/></svg>Report</button>
+        <button class="rbx-tab" data-tab="help" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.8 2.8 0 1 1 4.1 2.5c-1 .6-1.5 1.1-1.5 2.1M12 17.2h.01"/></svg>Help</button>
+      </div>
+      <div class="rbx-menu-body">
+        <div class="rbx-menu-game"><b id="hudTitle">Loading…</b><span id="hudCreator">by Rikorl</span></div>
+        <div data-pane="people">
+          <div id="menuPeopleList"></div>
+        </div>
+        <div data-pane="settings" hidden>
+          <div class="rbx-menu-row"><span class="grow">Move</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / arrows</span></div>
+          <div class="rbx-menu-row"><span class="grow">Jump</span><span><kbd>Space</kbd></span></div>
+          <div class="rbx-menu-row"><span class="grow">Rotate camera</span><span>Right-click + drag</span></div>
+          <div class="rbx-menu-row"><span class="grow">Zoom</span><span>Scroll wheel</span></div>
+          <div class="rbx-menu-row"><span class="grow">Shift Lock</span><span><kbd>Shift</kbd></span></div>
+          <div class="rbx-menu-row"><span class="grow">Chat</span><span><kbd>Enter</kbd> / <kbd>/</kbd></span></div>
+          <div class="rbx-menu-row"><span class="grow">Respawn</span><span><kbd>R</kbd></span></div>
+        </div>
+        <div data-pane="report" hidden>
+          <p class="rbx-menu-note">See someone breaking the rules? Use the Leave button to return to the game page and report the player to Rikorl moderators. Your report goes to the Rikorl team, not to Roblox.</p>
+        </div>
+        <div data-pane="help" hidden>
+          <p class="rbx-menu-note">You're playing on the <b>Rikorl game server</b>. Everyone listed under People is connected to the same server as you in real time. Press <b>Esc</b> to open or close this menu, and <b>Enter</b> to chat.</p>
+        </div>
+      </div>
+      <div class="rbx-menu-foot">
+        <a class="rbx-mbtn" id="menuLeave" href="/home">Leave</a>
+        <button class="rbx-mbtn" id="menuRespawn" type="button">Respawn</button>
+        <button class="rbx-mbtn primary" id="menuResume" type="button">Resume</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="touch" aria-hidden="true">
+  <div class="stick" id="stick"><div class="knob" id="stickKnob"></div></div>
+  <button class="jump" id="jumpBtn" type="button">Jump</button>
+</div>
+
+<div class="overlay" id="loading">
+  <div class="card">
+    <div class="spinner"></div>
+    <h2 id="loadingTitle">Loading…</h2>
+    <p>Joining the Rikorl game server…</p>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay" hidden>
+  <div class="card">
+    <span class="kicker" id="winKicker">Complete</span>
+    <h2 id="winTitle">Course Complete!</h2>
+    <p id="winSub">Nice run! Here's how you did.</p>
+    <div class="stats">
+      <div class="stat-box"><b id="winTime">0:00.0</b><span>Time</span></div>
+      <div class="stat-box"><b id="winCoins">0/0</b><span>Coins</span></div>
+      <div class="stat-box"><b id="winFalls">0</b><span>Falls</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="replayBtn" type="button">Play Again</button>
+      <button class="btn btn-ghost" id="continueBtn" type="button">Keep Playing</button>
+      <a class="btn btn-ghost" id="winLeave" href="/home">Back to game page</a>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="errorOverlay" hidden>
+  <div class="card">
+    <span class="kicker">Oops</span>
+    <h2>Couldn't start the game</h2>
+    <p id="errorText">Your browser may not support WebGL.</p>
+    <div class="actions"><a class="btn btn-primary" id="errorBack" href="/home">Back to game page</a></div>
+  </div>
+</div>
+
+<script>window.__PLAY__ = __PLAY_BOOTSTRAP__;</script>
+<script type="module" src="/webclient/play-assets/play.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+
+.icon-logo, .icon-logo-r, .icon-logo-r-95 { background-image: url(/brand/mark.png) !important; background-size: contain !important; background-repeat: no-repeat !important; background-position: center !important; }
+.icon-logo { background-image: url(/brand/wordmark.png) !important; }
+.light-theme .icon-logo, .light-theme .icon-logo-r, .light-theme .icon-logo-r-95 { filter: brightness(0); }

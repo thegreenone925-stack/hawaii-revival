@@ -1,0 +1,15 @@
+{
+  "name": "ryzon-avatar-render",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app.js --bundle --format=esm --outfile=public/app.js",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.55.0",
+    "roavatar-renderer": "^1.11.1",
+    "three": "^0.180.0"
+  }
+}

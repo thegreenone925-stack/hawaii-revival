@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: hawaii-website
+    runtime: docker
+    dockerfilePath: ./Hawaii-Website/Dockerfile
+    dockerContext: ./Hawaii-Website
+    plan: starter
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Database__MigrateOnStartup
+        value: "true"
+      - key: Uploads__Dir
+        value: /app/uploads
+      - key: ConnectionStrings__Default
+        fromDatabase:
+          name: hawaii-db
+          property: connectionString
+      - key: Discord__BotApiSecret
+        sync: false
+      - key: Discord__ClientId
+        sync: false
+      - key: Discord__ClientSecret
+        sync: false
+      - key: Discord__BotToken
+        sync: false
+
+  - type: worker
+    name: hawaii-bot
+    runtime: node
+    rootDir: Hawaii-Bot
+    buildCommand: npm install
+    startCommand: npm start
+    plan: starter
+    envVars:
+      - key: WEBSITE_URL
+        fromService:
+          type: web
+          name: hawaii-website
+          property: host
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_BOT_API_SECRET
+        sync: false
+      - key: REQUEST_CHANNEL_ID
+        sync: false
+
+databases:
+  - name: hawaii-db
+    plan: starter
+    postgresMajorVersion: 16

@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Calendar · Rikorl</title>
+<link rel="icon" href="/brand/favicon.png">
+<link rel="preload" href="/brand/fonts/BuilderSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/BuilderSans-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/BuilderSans-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/fonts/BuilderExtended-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/brand/advent-bg.svg" as="image" type="image/svg+xml">
+<style>
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Regular.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Medium.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-SemiBold.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Sans";src:url(/brand/fonts/BuilderSans-ExtraBold.woff2) format("woff2");font-weight:800;font-style:normal;font-display:swap}
+@font-face{font-family:"Builder Extended";src:url(/brand/fonts/BuilderExtended-Bold.woff2) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:"Builder Sans",Arial,sans-serif;color:#fff;background-color:#1a0e08;
+  background-image:linear-gradient(180deg,rgba(14,7,4,.38) 0%,rgba(16,8,5,.52) 38%,rgba(18,9,5,.7) 100%),url("/brand/advent-bg.svg");
+  background-size:cover;background-position:center;background-attachment:fixed;background-repeat:no-repeat;
+  min-height:100vh;overflow-x:hidden;
+}
+a{color:inherit}
+button{font:inherit}
+img{-webkit-user-drag:none}
+
+.lights{position:fixed;top:0;left:0;right:0;height:34px;z-index:30;pointer-events:none;overflow:hidden}
+.lights::before{content:"";position:absolute;left:0;right:0;top:4px;height:2px;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(60,40,25,.65),rgba(0,0,0,.6));box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.lights i{position:absolute;top:2px;width:7px;height:11px;border-radius:45% 45% 55% 55%;background:var(--c);box-shadow:0 0 8px 2px var(--c),0 0 16px 4px color-mix(in srgb,var(--c) 55%,transparent);transform-origin:top center;animation:sway 4.5s ease-in-out infinite alternate}
+.lights i::before{content:"";position:absolute;left:2px;top:-4px;width:3px;height:5px;background:#2b1c11;border-radius:1px}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.lights i{animation:none}}
+
+.mini-head{position:relative;z-index:10;max-width:1120px;margin:0 auto;padding:44px 24px 0;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.home-link{display:inline-flex;align-items:center;text-decoration:none;opacity:.92}
+.home-link img{height:22px;width:auto;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.55))}
+.who{display:flex;align-items:center;gap:10px;font-size:13px}
+.who .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;background:rgba(30,18,11,.62);border:1px solid rgba(255,225,180,.22);color:#fff3df;text-decoration:none;font-weight:600;backdrop-filter:blur(6px)}
+.who .pill:hover,.who .ghost:hover{background:rgba(55,34,20,.75)}
+.who .ghost{padding:6px 12px;border-radius:999px;background:rgba(30,18,11,.42);border:1px solid rgba(255,225,180,.14);text-decoration:none;color:#f3e4ce;font-weight:600;backdrop-filter:blur(6px)}
+.who .play{padding:7px 15px;border-radius:999px;background:linear-gradient(180deg,#ffe3a3,#f5b94c);color:#2d1a06;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+
+main{position:relative;z-index:5;max-width:1120px;margin:0 auto;padding:4px 24px 60px}
+.hero{text-align:center;padding-top:8px}
+.hero h1{
+  margin:0 0 20px;font-family:"Builder Sans",Arial,sans-serif;font-weight:800;letter-spacing:-.025em;
+  font-size:clamp(40px,6vw,70px);line-height:1.02;color:#fff;
+  text-shadow:0 3px 0 rgba(40,18,6,.55),0 10px 34px rgba(0,0,0,.65);
+}
+.ready-line{margin:0;font-size:15px;color:#fff;font-weight:500;text-shadow:0 2px 8px rgba(0,0,0,.75)}
+.countdown-block{margin-top:16px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.countdown-label{font-size:15px;font-weight:700;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.75)}
+.timer{display:flex;align-items:flex-start;gap:12px}
+.time-unit{display:flex;flex-direction:column;align-items:center;gap:6px}
+.time-box{
+  width:88px;height:82px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(180deg,rgba(38,27,20,.9),rgba(22,15,11,.92));
+  border:1px solid rgba(255,255,255,.07);box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  font-size:52px;font-weight:800;line-height:1;letter-spacing:.01em;color:#fff;font-variant-numeric:tabular-nums;
+}
+.time-unit span{font-size:12px;font-weight:600;color:#e8ddcd;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.guest-note{margin:16px auto 0;max-width:520px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-radius:12px;background:rgba(28,17,10,.68);border:1px solid rgba(255,225,180,.2);font-size:13px;color:#f3e5d0;backdrop-filter:blur(6px)}
+.guest-note a{color:#ffd98b;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+
+.calendar-scroll{margin:26px auto 44px;max-width:1030px;border-radius:20px;overflow-x:auto;overflow-y:hidden;box-shadow:0 26px 70px rgba(0,0,0,.6);-webkit-overflow-scrolling:touch}
+.calendar-scene{
+  position:relative;width:100%;min-width:760px;aspect-ratio:1000/640;container-type:inline-size;
+  background:url("/brand/advent-scene.svg") center/cover no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(255,225,175,.16),inset 0 -80px 120px rgba(10,6,3,.35);
+}
+.grand-glow{position:absolute;left:50%;top:76%;width:34cqw;height:22cqw;transform:translate(-50%,-50%);background:radial-gradient(ellipse,rgba(255,205,110,.35),rgba(255,205,110,0) 68%);pointer-events:none;z-index:1}
+
+.cal-door{
+  position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
+  width:6.6cqw;height:6.6cqw;padding:0;border:0;background:transparent;color:#2a190a;cursor:pointer;
+  z-index:3;transition:transform .16s ease,filter .16s ease;-webkit-tap-highlight-color:transparent;
+}
+.cal-door:hover{transform:translate(-50%,-50%) scale(1.08);z-index:8}
+.cal-door:focus-visible{outline:none}
+.cal-door:focus-visible .face{outline:2px solid #fff;outline-offset:3px}
+.cal-door .face{
+  position:relative;width:100%;height:100%;display:grid;place-items:center;border-radius:11%;
+  background:linear-gradient(155deg,#f7eedc 0%,#ead9ba 55%,#dcc7a2 100%);
+  box-shadow:0 5px 12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.55);
+  font-family:"Builder Extended","Builder Sans",sans-serif;font-weight:700;font-size:2.4cqw;line-height:1;
+  transition:box-shadow .16s ease,background .16s ease;
+}
+.cal-door .face::before{content:"";position:absolute;inset:8%;border:1.5px dashed rgba(183,141,66,.9);border-radius:8%;pointer-events:none}
+.cal-door.round .face{border-radius:50%}
+.cal-door.round .face::before{border-radius:50%}
+.cal-door.locked{cursor:not-allowed}
+.cal-door.locked .face{background:linear-gradient(155deg,#f1e6d2 0%,#e0cfaf 60%,#d0bb96 100%)}
+.cal-door.locked:hover{transform:translate(-50%,-50%)}
+.cal-door.ready .face{
+  background:linear-gradient(155deg,#fffaf0 0%,#f7e8c8 55%,#ecd6a8 100%);
+  box-shadow:0 0 0 2px rgba(255,214,120,.85),0 0 22px rgba(255,184,64,.6),0 7px 16px rgba(0,0,0,.45);
+}
+.cal-door.ready .face::before{border-style:solid;border-color:rgba(214,155,54,.9);border-width:2px}
+.cal-door.ready.is-today .face{animation:doorPulse 1.7s ease-in-out infinite}
+@keyframes doorPulse{
+  0%,100%{transform:scale(1);box-shadow:0 0 0 2px rgba(255,214,120,.85),0 0 20px rgba(255,184,64,.55),0 7px 16px rgba(0,0,0,.45)}
+  50%{transform:scale(1.07);box-shadow:0 0 0 3px rgba(255,228,156,1),0 0 38px rgba(255,196,84,.95),0 9px 20px rgba(0,0,0,.5)}
+}
+@media (prefers-reduced-motion:reduce){.cal-door.ready.is-today .face{animation:none}}
+
+.cal-door.claimed{width:8.2cqw;height:6.2cqw;z-index:4}
+.cal-door.claimed .face{
+  overflow:visible;border-radius:5px;background:linear-gradient(155deg,#d5a86b 0%,#a37542 52%,#785027 100%);
+  box-shadow:0 9px 20px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,230,180,.42),inset 0 12px 18px rgba(255,225,170,.14);
+}
+.cal-door.claimed .face::before{display:none}
+.cal-door.claimed .face::after{
+  content:"";position:absolute;left:-30%;top:-5%;width:32%;height:110%;border-radius:3px;z-index:0;
+  background:linear-gradient(135deg,#f8ecd4 0%,#e3cda6 62%,#cdb185 100%);
+  border:1px solid rgba(110,76,35,.4);box-shadow:0 7px 14px rgba(0,0,0,.45);
+  transform:perspective(240px) rotateY(30deg);transform-origin:right center;
+}
+.cal-door.claimed .art{position:relative;z-index:1;width:84%;height:84%;display:grid;place-items:center;pointer-events:none}
+.cal-door.claimed .art img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:4px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.cal-door .day-tag{
+  position:absolute;right:-.4cqw;top:-.7cqw;z-index:3;padding:.22cqw .55cqw;border-radius:999px;line-height:1;
+  font-size:1.05cqw;font-weight:700;color:#ffe9bc;background:#2e1b0c;border:1px solid rgba(255,214,140,.5);
+  box-shadow:0 2px 5px rgba(0,0,0,.45);pointer-events:none;
+}
+.cal-door.claimed.grand{width:10.4cqw;height:7.8cqw}
+.cal-door.grand{width:9cqw;height:9cqw;z-index:5}
+.cal-door.grand .face{font-size:4.3cqw;border-radius:14%}
+.cal-door.grand .face::before{inset:6%;border-radius:11%;border-width:2px}
+.cal-door.grand.ready .face{box-shadow:0 0 0 3px rgba(255,214,120,.95),0 0 36px rgba(255,184,64,.85),0 8px 20px rgba(0,0,0,.5)}
+.cal-door.grand .day-tag{font-size:1.3cqw}
+.cal-door.claimed:hover{transform:translate(-50%,-50%) scale(1.05)}
+.cal-door.claimed:active{transform:translate(-50%,-50%) scale(.99)}
+
+.robux-coin{
+  width:78%;height:78%;border-radius:50%;display:grid;place-items:center;flex:none;
+  font-family:"Builder Extended",sans-serif;font-weight:700;font-size:.42em;line-height:1;color:#3b2400;
+  background:radial-gradient(circle at 35% 28%,#fff4c9 0%,#ffd257 42%,#e39a14 78%,#b77408 100%);
+  border:2px solid #ffe9a6;box-shadow:0 4px 10px rgba(0,0,0,.35),inset 0 1px 2px rgba(255,255,255,.7);
+}
+.cal-door .robux-coin{width:62%;height:62%;font-size:2.4cqw}
+.cal-door.grand .robux-coin{font-size:3.4cqw}
+
+.gifts{max-width:1010px;margin:0 auto}
+.gifts-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:14px}
+.gifts-head h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.gifts-head span{font-size:13px;font-weight:500;color:#eadfce;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.gift-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.gift-grid{grid-template-columns:1fr}}
+.gift-card{
+  display:flex;align-items:center;gap:12px;min-height:68px;padding:9px 14px 9px 9px;border-radius:11px;text-align:left;
+  background:rgba(24,13,8,.62);border:1px solid rgba(255,225,180,.09);color:#fff;cursor:pointer;
+  backdrop-filter:blur(7px);transition:transform .15s ease,background .15s ease,border-color .15s ease;
+}
+.gift-card:hover{transform:translateY(-2px);background:rgba(40,23,14,.76);border-color:rgba(255,220,160,.24)}
+.gift-card.grand{border-color:rgba(255,205,105,.35);background:linear-gradient(120deg,rgba(48,28,12,.78),rgba(24,13,8,.65))}
+.gift-thumb{width:48px;height:48px;flex:none;border-radius:8px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(155deg,rgba(255,232,190,.12),rgba(0,0,0,.28));font-size:20px}
+.gift-thumb img{width:100%;height:100%;object-fit:contain}
+.gift-thumb .robux-coin{width:38px;height:38px;font-size:17px}
+.gift-info{min-width:0}
+.gift-name{margin:0 0 3px;font-size:13px;font-weight:700;line-height:1.25;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gift-date{margin:0;font-size:11px;font-weight:500;color:#d2c1a9}
+.gift-empty{grid-column:1/-1;padding:24px;border-radius:12px;border:1px dashed rgba(255,220,170,.22);background:rgba(24,13,8,.42);color:#eadbc4;text-align:center;font-size:14px;backdrop-filter:blur(6px)}
+
+footer.foot{margin-top:40px;text-align:center;color:rgba(245,231,210,.7);font-size:12px;line-height:1.6;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+
+.modal-backdrop{position:fixed;inset:0;z-index:60;background:rgba(10,5,2,.55);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s ease}
+.modal-backdrop.open{opacity:1;pointer-events:auto}
+.modal{
+  width:min(430px,100%);border-radius:18px;padding:26px 24px 22px;text-align:center;position:relative;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(130,82,36,.55),transparent 62%),linear-gradient(170deg,#33200f,#1b1009);
+  border:1px solid rgba(255,215,150,.36);box-shadow:0 30px 80px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.12);
+  transform:translateY(14px) scale(.97);transition:transform .22s cubic-bezier(.2,.9,.2,1.1);
+}
+.modal-backdrop.open .modal{transform:none}
+.modal .badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffe3a2;background:rgba(255,205,110,.14);border:1px solid rgba(255,205,110,.32);border-radius:999px;padding:5px 12px}
+.modal-art{width:126px;height:126px;margin:16px auto 12px;border-radius:16px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 35%,rgba(255,214,140,.28),rgba(20,12,6,.55));border:1px solid rgba(255,220,170,.25);font-size:44px}
+.modal-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.modal-art .robux-coin{width:82px;height:82px;font-size:28px}
+.modal h3{font-family:"Builder Extended",sans-serif;font-size:23px;line-height:1.12;margin:0 0 8px;color:#fff}
+.modal p{margin:0 0 6px;color:#eadbc4;font-size:14px;line-height:1.5}
+.modal .desc{margin-top:8px;color:#bda98d;font-size:12px;font-style:italic}
+.modal-actions{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:10px 17px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;transition:filter .12s ease,transform .12s ease}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.btn-gold{background:linear-gradient(180deg,#ffe4a6,#f4b848);color:#2c1905}
+.btn-ghost{background:rgba(255,255,255,.08);color:#fff3df;border:1px solid rgba(255,225,180,.2)}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);z-index:70;max-width:min(92vw,520px);padding:12px 18px;border-radius:12px;background:rgba(34,21,12,.96);border:1px solid rgba(255,215,150,.36);box-shadow:0 14px 40px rgba(0,0,0,.5);color:#fff3df;font-size:14px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.loading-doors{position:absolute;inset:0;display:grid;place-items:center;color:#f6e7c8;font-size:15px;text-shadow:0 2px 8px rgba(0,0,0,.7);z-index:2}
+
+@media (max-width:720px){
+  .mini-head{padding:44px 14px 0}
+  main{padding:6px 14px 48px}
+  .time-box{width:76px;height:70px;font-size:44px}
+  .hero h1{margin-bottom:14px}
+  .calendar-scroll{margin:20px auto 34px}
+  .gifts-head h2{font-size:21px}
+}
+@media (max-width:420px){
+  .time-box{width:64px;height:62px;font-size:36px}
+  .timer{gap:8px}
+}
+</style>
+</head>
+<body>
+<div class="lights" id="lights" aria-hidden="true"></div>
+
+<header class="mini-head">
+  <a class="home-link" href="/home" aria-label="Rikorl home"><img src="/brand/wordmark.png" alt="Rikorl"></a>
+  <div class="who" id="who"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Christmas Calendar</h1>
+    <p class="ready-line" id="readyLine">Loading the Christmas Calendar…</p>
+    <div class="countdown-block" id="countdownBlock" hidden>
+      <div class="countdown-label" id="countdownLabel">Next door opens in</div>
+      <div class="timer" role="timer" aria-label="Countdown to next door">
+        <div class="time-unit"><div class="time-box" id="cdHours">00</div><span>Hours</span></div>
+        <div class="time-unit"><div class="time-box" id="cdMinutes">00</div><span>Minutes</span></div>
+        <div class="time-unit"><div class="time-box" id="cdSeconds">00</div><span>Seconds</span></div>
+      </div>
+    </div>
+    <div class="guest-note" id="guestNote" hidden>
+      <span>Log in to open doors and keep every gift you unlock.</span>
+      <a href="/login?ReturnUrl=%2Fadvent">Log in to play</a>
+    </div>
+  </section>
+
+  <div class="calendar-scroll">
+    <section class="calendar-scene" id="scene" aria-label="Christmas Calendar doors">
+      <div class="scene-fallback" aria-hidden="true"></div>
+      <div class="grand-glow" aria-hidden="true"></div>
+      <div class="loading-doors" id="loadingDoors">Opening the calendar…</div>
+    </section>
+  </div>
+
+  <section class="gifts" aria-labelledby="giftsTitle">
+    <div class="gifts-head">
+      <h2 id="giftsTitle">Your gifts</h2>
+      <span id="giftCount">0 of 25 opened</span>
+    </div>
+    <div class="gift-grid" id="giftGrid"></div>
+  </section>
+
+  <footer class="foot">
+    Doors unlock at midnight UTC and stay open through December 25. Each door can be opened once per account.<br>
+    Rikorl is a fan-built project and is not affiliated with Roblox Corporation.
+  </footer>
+</main>
+
+<div class="modal-backdrop" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <span class="badge" id="modalBadge">Door opened</span>
+    <div class="modal-art" id="modalArt"></div>
+    <h3 id="modalTitle">Reward</h3>
+    <p id="modalMsg"></p>
+    <p class="desc" id="modalDesc" hidden></p>
+    <div class="modal-actions">
+      <a class="btn btn-ghost" id="modalInventory" href="#" hidden>View inventory</a>
+      <a class="btn btn-ghost" id="modalAvatar" href="/my/avatar" hidden>Wear it now</a>
+      <button class="btn btn-gold" id="modalClose" type="button">Awesome!</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+window.__ADVENT__ = __ADVENT_BOOTSTRAP__;
+(function () {
+  'use strict';
+  var BOOT = window.__ADVENT__ || { signedIn: false, user: null };
+  var D = document;
+  var TOTAL = 25;
+  var state = null;
+  var busy = false;
+  var toastTimer = null;
+  var countdownTimer = null;
+  var clockSkew = 0;
+
+  // Door centre positions (percent of the calendar scene). Layout follows the
+  // scattered advent-calendar look: the right side leaves room for the gingerbread man.
+  var POS = {
+    1: [86, 12], 2: [30, 12], 3: [55, 31], 4: [52, 12], 5: [19, 31],
+    6: [20, 52], 7: [8, 12], 8: [44, 52], 9: [25, 74], 10: [31, 31],
+    11: [56, 52], 12: [67, 31], 13: [64, 74], 14: [32, 52], 15: [19, 12],
+    16: [78, 74], 17: [7, 31], 18: [13, 74], 19: [41, 12], 20: [43, 31],
+    21: [37, 74], 22: [63, 12], 23: [8, 52], 24: [88, 53], 25: [50, 74]
+  };
+  var ROUND = { 5: true, 23: true };
+
+  function el(tag, cls, text) {
+    var e = D.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function robuxIcon() { return el('span', 'robux-coin', 'R$'); }
+  function art(reward) {
+    if (reward.kind === 'robux') return robuxIcon();
+    if (reward.thumbUrl) {
+      var img = D.createElement('img');
+      img.src = reward.thumbUrl; img.alt = reward.name || 'Gift'; img.loading = 'lazy'; img.draggable = false;
+      return img;
+    }
+    return el('span', '', '🎁');
+  }
+  function toast(msg) {
+    var t = D.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3600);
+  }
+
+  function makeLights() {
+    var host = D.getElementById('lights');
+    var colors = ['#ff4b4b', '#ffd166', '#4fd8ff', '#57e389', '#ff8bdc', '#ff9f43', '#b18cff'];
+    var count = Math.max(24, Math.round(window.innerWidth / 44));
+    for (var i = 0; i < count; i++) {
+      var b = el('i');
+      b.style.left = ((i + 0.5) / count * 100).toFixed(2) + '%';
+      b.style.setProperty('--c', colors[i % colors.length]);
+      b.style.top = (2 + (i % 3) * 2) + 'px';
+      b.style.animationDelay = (-(i % 7) * 0.35).toFixed(2) + 's';
+      host.appendChild(b);
+    }
+  }
+  window.addEventListener('resize', function () {
+    var host = D.getElementById('lights');
+    if (host) { host.textContent = ''; makeLights(); }
+  });
+
+  function renderWho() {
+    var who = D.getElementById('who');
+    who.textContent = '';
+    var user = (state && state.user) || BOOT.user;
+    var signedIn = !!(state && state.user) || BOOT.signedIn;
+    if (signedIn && user) {
+      var pill = el('a', 'pill');
+      pill.href = '/users/' + user.id + '/profile';
+      pill.appendChild(el('span', '', '☃'));
+      pill.appendChild(el('span', '', user.displayName || user.name));
+      who.appendChild(pill);
+      var inv = el('a', 'ghost', 'Inventory');
+      inv.href = '/users/' + user.id + '/inventory';
+      who.appendChild(inv);
+    } else {
+      var home = el('a', 'ghost', 'Home');
+      home.href = '/home';
+      who.appendChild(home);
+      var login = el('a', 'play', 'Log in');
+      login.href = '/login?ReturnUrl=%2Fadvent';
+      who.appendChild(login);
+    }
+    D.getElementById('guestNote').hidden = signedIn;
+  }
+
+  function renderHero() {
+    if (!state) return;
+    var unclaimed = state.days.filter(function (d) { return d.unlocked && !d.claimed; });
+    var readyLine = D.getElementById('readyLine');
+    if (!state.open) {
+      readyLine.textContent = 'The Christmas Calendar returns this December.';
+    } else if (unclaimed.length) {
+      var todayDoor = null;
+      for (var i = 0; i < unclaimed.length; i++) if (unclaimed[i].day === state.openDay) todayDoor = unclaimed[i];
+      var focus = todayDoor || unclaimed[unclaimed.length - 1];
+      readyLine.textContent = 'Door ' + focus.day + ' is ready. Find it and open it!';
+    } else if (state.today >= TOTAL) {
+      readyLine.textContent = 'Merry Christmas! Every door has been opened.';
+    } else {
+      readyLine.textContent = 'All caught up — you opened every unlocked door!';
+    }
+
+    var block = D.getElementById('countdownBlock');
+    var nextDay = state.openDay + 1;
+    if (state.open && state.nextUnlockAt && nextDay <= TOTAL) {
+      block.hidden = false;
+      D.getElementById('countdownLabel').textContent = 'Door ' + nextDay + ' opens in';
+      startCountdown();
+    } else {
+      block.hidden = true;
+      stopCountdown();
+    }
+  }
+
+  function stopCountdown() { if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; } }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function startCountdown() {
+    stopCountdown();
+    if (!state || !state.nextUnlockAt) return;
+    var target = new Date(state.nextUnlockAt).getTime();
+    clockSkew = Date.now() - new Date(state.now).getTime();
+    function tick() {
+      var now = Date.now() - clockSkew;
+      var rem = Math.max(0, target - now);
+      var totalSec = Math.floor(rem / 1000);
+      D.getElementById('cdHours').textContent = pad(Math.floor(totalSec / 3600));
+      D.getElementById('cdMinutes').textContent = pad(Math.floor((totalSec % 3600) / 60));
+      D.getElementById('cdSeconds').textContent = pad(totalSec % 60);
+      if (rem <= 0) { stopCountdown(); load().catch(function () { }); }
+    }
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+
+  function doorStatus(d) {
+    if (d.claimed) return 'claimed';
+    if (d.unlocked) return 'ready';
+    return 'locked';
+  }
+
+  function makeDoor(d) {
+    var status = doorStatus(d);
+    var pos = POS[d.day] || [50, 50];
+    var btn = el('button', 'cal-door ' + status + (ROUND[d.day] ? ' round' : '') + (d.day === 25 ? ' grand' : '') + (d.day === state.openDay ? ' is-today' : ''));
+    btn.type = 'button';
+    btn.dataset.day = d.day;
+    btn.style.setProperty('--x', pos[0] + '%');
+    btn.style.setProperty('--y', pos[1] + '%');
+    var dateLabel = state.year + '-' + String(state.month).padStart(2, '0') + '-' + String(d.day).padStart(2, '0');
+    if (status === 'claimed') {
+      btn.setAttribute('aria-label', 'December ' + d.day + ': ' + d.reward.name + ' (opened)');
+      btn.title = d.reward.name + ' — opened';
+      var face = el('div', 'face');
+      var artBox = el('div', 'art');
+      artBox.appendChild(art(d.reward));
+      face.appendChild(artBox);
+      btn.appendChild(face);
+      btn.appendChild(el('span', 'day-tag', String(d.day)));
+      btn.addEventListener('click', function () { showClaimed(d); });
+    } else if (status === 'ready') {
+      btn.setAttribute('aria-label', 'December ' + d.day + ': open door');
+      btn.title = 'December ' + d.day + ' — open your gift!';
+      btn.appendChild(el('div', 'face', String(d.day)));
+      btn.addEventListener('click', function () { claim(d.day, btn); });
+    } else {
+      btn.setAttribute('aria-label', 'December ' + d.day + ': locked');
+      btn.title = state.open ? ('Unlocks December ' + d.day) : 'Opens in December';
+      btn.appendChild(el('div', 'face', String(d.day)));
+      btn.addEventListener('click', function () { toast(state.open ? ('Door ' + d.day + ' opens on December ' + d.day + '.') : 'The Christmas Calendar opens in December.'); });
+    }
+    return btn;
+  }
+
+  function renderScene() {
+    var scene = D.getElementById('scene');
+    scene.textContent = '';
+    var g = D.getElementById('grandGlow');
+    if (!g) {
+      g = el('div', 'grand-glow'); g.id = 'grandGlow';
+      var loading = D.getElementById('loadingDoors');
+      if (loading) loading.remove();
+    }
+    scene.appendChild(g);
+    state.days.forEach(function (d) { scene.appendChild(makeDoor(d)); });
+  }
+
+  function giftCard(d, interactive) {
+    var card = el(interactive ? 'button' : 'div', 'gift-card' + (d.day === 25 ? ' grand' : '') + (d.day === 25 || d.reward.kind === 'robux' ? '' : ''));
+    if (interactive) card.type = 'button';
+    var thumb = el('div', 'gift-thumb');
+    thumb.appendChild(art(d.reward));
+    card.appendChild(thumb);
+    var info = el('div', 'gift-info');
+    info.appendChild(el('p', 'gift-name', d.reward.name));
+    info.appendChild(el('p', 'gift-date', 'December ' + d.day));
+    card.appendChild(info);
+    if (interactive) card.addEventListener('click', function () { showClaimed(d); });
+    return card;
+  }
+
+  function renderGifts() {
+    var grid = D.getElementById('giftGrid');
+    grid.textContent = '';
+    var opened = state.days.filter(function (d) { return d.claimed; }).sort(function (a, b) { return a.day - b.day; });
+    D.getElementById('giftCount').textContent = opened.length + ' of ' + TOTAL + ' opened';
+    if (!opened.length) {
+      grid.appendChild(el('div', 'gift-empty', 'No gifts yet — find a glowing door in the calendar above and open it to start your collection.'));
+      return;
+    }
+    opened.forEach(function (d) { grid.appendChild(giftCard(d, true)); });
+  }
+
+  function fillModal(day, reward, message, badge, extraLinks) {
+    D.getElementById('modalBadge').textContent = badge;
+    var artBox = D.getElementById('modalArt');
+    artBox.textContent = '';
+    artBox.appendChild(art(reward));
+    D.getElementById('modalTitle').textContent = reward.name;
+    D.getElementById('modalMsg').textContent = message || '';
+    var desc = D.getElementById('modalDesc');
+    if (reward.description) { desc.textContent = reward.description; desc.hidden = false; } else desc.hidden = true;
+    var inv = D.getElementById('modalInventory');
+    var avatar = D.getElementById('modalAvatar');
+    var user = (state && state.user) || BOOT.user;
+    if (user) {
+      inv.href = '/users/' + user.id + '/inventory';
+      inv.hidden = false;
+      avatar.hidden = !(reward.kind === 'item');
+    } else { inv.hidden = true; avatar.hidden = true; }
+    if (extraLinks === false) { inv.hidden = true; avatar.hidden = true; }
+    D.getElementById('modal').classList.add('open');
+    D.getElementById('modalClose').focus();
+  }
+  function openModal(day, result) {
+    var badge = day === 25 ? 'Christmas Day unlocked' : 'Door ' + day + ' opened';
+    fillModal(day, result.reward, result.message, badge, true);
+  }
+  function showClaimed(d) {
+    var message = d.reward.kind === 'item' ? 'Opened on December ' + d.day + '. This gift is in your inventory.' : 'Opened on December ' + d.day + '. ' + d.reward.amount.toLocaleString() + ' Robux was added to your balance.';
+    fillModal(d.day, d.reward, message, 'December ' + d.day + ' · Opened', true);
+  }
+  function closeModal() { D.getElementById('modal').classList.remove('open'); }
+
+  async function claim(day, btn) {
+    if (busy) return;
+    if (!BOOT.signedIn && !(state && state.user)) {
+      location.href = '/login?ReturnUrl=' + encodeURIComponent('/advent');
+      return;
+    }
+    busy = true;
+    if (btn) btn.disabled = true;
+    try {
+      var opts = { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' };
+      var url = '/v1/advent/claim/' + day;
+      var res = await fetch(url, opts);
+      if (res.status === 403) {
+        var token = res.headers.get('x-csrf-token');
+        if (token) { opts.headers['x-csrf-token'] = token; res = await fetch(url, opts); }
+      }
+      var body = await res.json().catch(function () { return {}; });
+      if (res.status === 401) { location.href = '/login?ReturnUrl=' + encodeURIComponent('/advent'); return; }
+      if (!res.ok) throw new Error((body.errors && body.errors[0] && body.errors[0].message) || 'Could not open this door.');
+      openModal(day, body);
+      await load();
+    } catch (err) {
+      toast(err.message || 'Something went wrong.');
+      if (btn) btn.disabled = false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function load() {
+    var res = await fetch('/v1/advent/status', { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) throw new Error('Could not load the Christmas Calendar.');
+    state = await res.json();
+    renderWho();
+    renderHero();
+    renderScene();
+    renderGifts();
+  }
+
+  D.getElementById('modalClose').addEventListener('click', closeModal);
+  D.getElementById('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
+  D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  makeLights();
+  renderWho();
+  load().catch(function (err) {
+    var loading = D.getElementById('loadingDoors');
+    if (loading) loading.textContent = err.message || 'Could not load the Christmas Calendar.';
+    D.getElementById('readyLine').textContent = err.message || 'Could not load the Christmas Calendar.';
+    toast(err.message || 'Could not load the Christmas Calendar.');
+  });
+})();
+</script>
+</body>
+</html>

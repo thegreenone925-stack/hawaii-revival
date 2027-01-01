@@ -1,0 +1,4 @@
+var Roblox = Roblox || {};
+Roblox.LangDynamic = Roblox.LangDynamic || {};
+Roblox.LangDynamic["Feature.Toast"] = {"NetworkingError.SomethingIsWrong":"Something went wrong. Please try again.","VoteError.NotSaved":"Vote wasn’t saved"};
+window.Roblox && window.Roblox.BundleDetector && window.Roblox.BundleDetector.bundleDetected("DynamicLocalizationResourceScript_Feature.Toast");

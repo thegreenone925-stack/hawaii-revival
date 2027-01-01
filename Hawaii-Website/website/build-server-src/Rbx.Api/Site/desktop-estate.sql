@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS rikorl_mansion (uid bigint PRIMARY KEY REFERENCES users("Id") ON DELETE CASCADE, stage integer NOT NULL DEFAULT 0, cash bigint NOT NULL DEFAULT 0, stamp timestamptz NOT NULL DEFAULT now(), sky integer NOT NULL DEFAULT 0);
