@@ -22,8 +22,8 @@ ENV RENDER_BROWSER=/usr/bin/chromium
 ENV PORT=10000
 
 RUN mkdir -p /app/uploads \
- && cd /app/renderer && npm install --omit=dev \
- && cd /app/bot && npm install --omit=dev
+ && cd /app/renderer && npm install --omit=dev --legacy-peer-deps \
+ && cd /app/bot && npm install --omit=dev --legacy-peer-deps
 
 COPY Hawaii-Website/start.sh /app/start.sh
 RUN chmod +x /app/start.sh
