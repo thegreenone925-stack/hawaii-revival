@@ -61,12 +61,12 @@
       button.innerHTML = ICON + '<span>Authenticate with Discord</span>';
     } else {
       box.setAttribute('data-state', 'login');
-      button.href = 'https://discord.gg/33sB326qU5';
+      button.href = 'https://discord.gg/zdpkVuV6cM';
       button.target = '_blank';
       button.rel = 'noopener noreferrer';
-      button.setAttribute('aria-label', 'Hawaii Discord');
+      button.setAttribute('aria-label', 'Rikorl Discord');
       button.style.cssText = 'width:100%;border:0;background:#5865F2;color:#ffffff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 0;border-radius:4px;font-weight:600';
-      button.innerHTML = ICON + '<span>Hawaii Discord</span>';
+      button.innerHTML = ICON + '<span>Rikorl Discord</span>';
     }
     box.replaceChildren(button);
   }
