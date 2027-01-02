@@ -66,6 +66,85 @@ function loadCached(hash) {
   return { bytes: fs.readFileSync(file), type };
 }
 
+// Roblox limits the old assetdelivery /v2/asset?id= route to about one request
+// per hour without a login cookie. The renderer used that route for every mesh
+// and clothing texture, so renders failed and the website showed a drawn
+// avatar instead. Serve those lookups from the redirect route and reuse the
+// signed CDN links until they are close to expiry.
+const assetDeliveryCache = new Map();
+const assetDeliveryPending = new Map();
+const ASSET_LOOKUP_TTL = 10 * 60 * 1000;
+
+function assetIdFromDeliveryUrl(target) {
+  try {
+    const u = new URL(target);
+    if (u.hostname.toLowerCase() !== 'assetdelivery.roblox.com') return '';
+    const m = u.pathname.match(/^\/v[12]\/asset(?:Id)?(?:\/(\d+))?\/?$/i);
+    if (!m) return '';
+    const id = m[1] || u.searchParams.get('id') || '';
+    return /^\d+$/.test(id) ? id : '';
+  } catch { return ''; }
+}
+
+function assetLocationTtl(location) {
+  const m = String(location).match(/(?:~exp=|Expires=)(\d+)/i);
+  if (!m) return ASSET_LOOKUP_TTL;
+  const left = Number(m[1]) * 1000 - Date.now() - 5 * 60 * 1000;
+  return Math.max(60 * 1000, Math.min(12 * 60 * 60 * 1000, left));
+}
+
+async function lookupAssetLocations(id, cookie) {
+  const hit = assetDeliveryCache.get(id);
+  if (hit && hit.until > Date.now()) return hit;
+  if (assetDeliveryPending.has(id)) return assetDeliveryPending.get(id);
+  const work = (async () => {
+    const headers = { 'user-agent': 'Mozilla/5.0', accept: 'application/json' };
+    if (cookie) headers.cookie = `.ROBLOSECURITY=${cookie}`;
+    // The legacy redirect route allows 3000 requests per minute, while the
+    // assetId JSON route allows only 20. Prefer the redirect and answer with
+    // the JSON shape the renderer expects from the v2 route.
+    let location = '';
+    try {
+      const redirect = await fetch(`https://assetdelivery.roblox.com/v1/asset?id=${id}`, { headers, redirect: 'manual' });
+      if (redirect.status >= 300 && redirect.status < 400) location = redirect.headers.get('location') || '';
+      await redirect.arrayBuffer().catch(() => {});
+    } catch {}
+    if (/^https:\/\//i.test(location)) {
+      const body = Buffer.from(JSON.stringify({ locations: [{ assetFormat: 'source', location }] }));
+      const result = { status: 200, body, type: 'application/json; charset=utf-8', until: Date.now() + assetLocationTtl(location) };
+      if (assetDeliveryCache.size > 4000) assetDeliveryCache.clear();
+      assetDeliveryCache.set(id, result);
+      return result;
+    }
+    // Fall back to the current JSON route when the redirect is unavailable.
+    let upstream;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      upstream = await fetch(`https://assetdelivery.roblox.com/v2/assetId/${id}`, { headers, redirect: 'follow' });
+      const reset = Number(upstream.headers.get('x-ratelimit-reset')) || 0;
+      if (upstream.status === 429 && attempt === 0 && reset > 0 && reset <= 4) {
+        await upstream.arrayBuffer();
+        await new Promise(r => setTimeout(r, reset * 1000 + 250));
+        continue;
+      }
+      break;
+    }
+    const body = Buffer.from(await upstream.arrayBuffer());
+    const type = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
+    let usable = upstream.ok;
+    if (usable) {
+      try { const j = JSON.parse(body.toString('utf8')); usable = Array.isArray(j.locations) && j.locations.length > 0; } catch { usable = false; }
+    }
+    const result = { status: upstream.status, body, type, until: usable ? Date.now() + ASSET_LOOKUP_TTL : 0 };
+    if (usable) {
+      if (assetDeliveryCache.size > 4000) assetDeliveryCache.clear();
+      assetDeliveryCache.set(id, result);
+    }
+    return result;
+  })().finally(() => assetDeliveryPending.delete(id));
+  assetDeliveryPending.set(id, work);
+  return work;
+}
+
 async function proxyRequest(req, res, target) {
   try {
     if (!/^https:\/\/([a-z0-9-]+\.)*(roblox\.com|rbxcdn\.com|rbxinfra\.com|robloxlabs\.com)(\/|$)/i.test(target) && !/^https:\/\/assetdelivery\.good3d\.xyz(\/|$)/i.test(target)) {
@@ -74,6 +153,13 @@ async function proxyRequest(req, res, target) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const method = req.method || 'GET';
+    const assetId = assetIdFromDeliveryUrl(target);
+    if (assetId) {
+      const found = await lookupAssetLocations(assetId, loadRobloxCookie());
+      if (method === 'HEAD') { res.writeHead(found.status, { 'content-type': found.type }); res.end(); return; }
+      res.writeHead(found.status, { 'content-type': found.type, 'cache-control': 'no-store' });
+      res.end(found.body); return;
+    }
     const headers = {};
     for (const h of ['accept', 'content-type', 'user-agent', 'roblox-assetformat', 'roblox-place-id', 'x-csrf-token']) {
       if (req.headers[h]) headers[h] = req.headers[h];
